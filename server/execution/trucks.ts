@@ -1025,8 +1025,8 @@ export async function assignTruckToTrade(
       if (tradeRow) {
         const creditDays = tradeCreditDays(tradeRow);
         const dueDate =
-          creditDays != null
-            ? new Date((truckRow.commodityCode === "PKE" ? tradeRow.tradeDate : truck.arrivalDate).getTime() + creditDays * 86_400_000)
+          truckRow.commodityCode !== "PKE" && creditDays != null
+            ? new Date(truck.arrivalDate.getTime() + creditDays * 86_400_000)
             : null;
         await postTruckLedgerDebit(
           {

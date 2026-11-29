@@ -71,7 +71,7 @@ export function OverdueAlertsCard({ title }: { title?: string }): JSX.Element | 
             <span className="tabular-nums">{pkrFormat.format(a.amountPkr)} PKR</span>
             <span className="text-subtle">·</span>
             <span className={cn("font-semibold", a.agingBucket === "90+" ? "text-destructive" : "text-warning")}>
-              overdue {a.overdueDays}d ({a.agingBucket})
+              {a.elapsedDays==null?`Overdue ${a.overdueDays}d`:`${a.tradeRef} · ${a.elapsedDays} days since first dispatch · ${!a.dueDate?"Credit period unspecified":a.overdueDays>0?`${a.overdueDays} days overdue`:a.overdueDays===0?"Due today":`Due in ${-a.overdueDays} days`}`}
             </span>
           </li>
         ))}

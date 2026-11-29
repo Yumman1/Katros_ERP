@@ -230,7 +230,7 @@ export default function ExecutionDeskPage() {
       </div>
 
       <div className="kastros-desk-scroll flex flex-col gap-4">
-      <OverdueAlertsCard title="Overdue ledger entries" />
+      <OverdueAlertsCard title={active.code==="PKE"?"Credit aging notifications":"Overdue ledger entries"} />
 
       <section className="exec-panel">
         <h2 className="text-sm font-semibold text-foreground">Open contracts by incoterm</h2>

@@ -1,3 +1,4 @@
+import {pkeDispatchClocks} from "@/server/finance/pke-dispatch-aging";
 import { releaseFzcoOwnership } from "./sesame-ownership";
 import { refreshContract } from "./contracts";
 import { prisma } from "@/server/db";
@@ -223,10 +224,11 @@ export async function getSaleWorkflowRows(): Promise<SaleWorkflowRow[]> {
 
   const entries = await prisma.counterpartyLedgerEntry.findMany({
     where: { truckId: { in: rows.map((r) => r.id) } },
-    select: { truckId: true, counterpartyId: true, dueDate: true },
+    select: { tradeRef:true,truckId: true, counterpartyId: true, dueDate: true },
   });
   const cpByTruck = new Map(entries.map((e) => [e.truckId, e.counterpartyId]));
-  const dueDateByTruck = new Map(entries.map((e) => [e.truckId, e.dueDate]));
+  const clocks=await pkeDispatchClocks(entries.map(e=>e.tradeRef));
+  const dueDateByTruck = new Map(entries.map(e=>[e.truckId,clocks.has(e.tradeRef??"")?clocks.get(e.tradeRef!)!.due:e.dueDate]));
 
   // Per-truck funding check (trade credit line or vouchers) for the trucks
   // that are still awaiting balance.
@@ -728,9 +730,10 @@ export async function getTraderUnpaidSellTrucks(
   const tradeByRef = new Map(trades.map((t) => [t.tradeRef, t]));
   const entries = await prisma.counterpartyLedgerEntry.findMany({
     where: { truckId: { in: rows.map((r) => r.id) } },
-    select: { truckId: true, dueDate: true },
+    select: { tradeRef:true,truckId: true, dueDate: true },
   });
-  const dueByTruck = new Map(entries.map((e) => [e.truckId, e.dueDate]));
+  const clocks=await pkeDispatchClocks(entries.map(e=>e.tradeRef));
+  const dueByTruck = new Map(entries.map(e=>[e.truckId,clocks.has(e.tradeRef??"")?clocks.get(e.tradeRef!)!.due:e.dueDate]));
 
   const now = Date.now();
   const result: TraderUnpaidSellTruckRow[] = [];

@@ -1,3 +1,4 @@
+import {pkeDispatchClocks} from "./pke-dispatch-aging";
 import { tradeEntity } from "@/lib/sesame-entity";
 import { usesSesameWorkflow } from "@/lib/sesame";
 import { deskLedgerWhere } from "@/server/execution/desk-scope";
@@ -577,7 +578,7 @@ async function pkeTruckCollections(refs: (string|null)[]) {
   if(!eligible.length)return paid;
   const [receipts,debits]=await Promise.all([
     prisma.voucher.groupBy({by:["tradeRef","counterpartyId"],where:{tradeRef:{in:eligible},commodityCode:"PKE",side:"SELL",status:"APPROVED",noteRef:null},_sum:{amountPkr:true}}),
-    prisma.counterpartyLedgerEntry.findMany({where:{tradeRef:{in:eligible},side:"SELL",entryType:"DEBIT",truckId:{not:null}},orderBy:[{entryDate:"asc"},{id:"asc"}]}),
+    prisma.counterpartyLedgerEntry.findMany({where:{tradeRef:{in:eligible},side:"SELL",entryType:"DEBIT",sourceType:"GATEPASS"},orderBy:[{entryDate:"asc"},{id:"asc"}]}),
   ]);
   const balance=new Map(receipts.map(r=>[r.tradeRef+"/"+r.counterpartyId,num(r._sum.amountPkr)]));
   for(const debit of debits){
@@ -608,7 +609,8 @@ export async function getCounterpartyLedgers(commodityCode?: string, executionEn
     }),
   ]);
 
-  const truckCollections=await pkeTruckCollections(entries.filter(e=>e.truckId).map(e=>e.tradeRef));
+  const gateRefs=entries.filter(e=>e.sourceType==="GATEPASS"&&e.side==="SELL").map(e=>e.tradeRef);
+  const [truckCollections,clocks]=await Promise.all([pkeTruckCollections(gateRefs),pkeDispatchClocks(gateRefs)]);
   const truckStage = new Map(trucks.map((t) => [t.id, t.saleStage]));
 
   // Settlement-invoice debits carry their collection status instead of a truck
@@ -733,6 +735,8 @@ export async function getCounterpartyLedgers(commodityCode?: string, executionEn
     // A deliberate hold is a decision, not an overdue payable — it never ages.
     const held = e.side === "BUY" && e.sourceRef != null && heldGatepasses.has(e.sourceRef);
 
+    const clock=e.sourceType==="GATEPASS"&&e.side==="SELL"?clocks.get(e.tradeRef??""):undefined;
+    const dueDate=clock?clock.due:e.dueDate;
     const view: LedgerEntryView = {
       purchaseAdvanceFlow: e.purchaseAdvanceFlow,
       id: e.id,
@@ -745,13 +749,13 @@ export async function getCounterpartyLedgers(commodityCode?: string, executionEn
       tradeRef: e.tradeRef,
       truckId: e.truckId,
       voucherNo: e.voucher?.voucherNo ?? (e.sourceType === "VOUCHER" ? e.sourceRef : null),
-      dueDate: e.dueDate,
+      dueDate,
       // Sell-side debits only — payables are paid outright, so they never age.
       // A note carries no due date either: it is settled on approval, not on
       // terms, so ageing it would only ever read as overdue.
       agingBucket:
         e.entryType === "DEBIT" && e.side === "SELL" && e.noteStatus == null
-          ? agingBucketFor(e.dueDate)
+          ? clock && clock.elapsed==null ? null : agingBucketFor(dueDate,clock?.due && clock.overdue!=null ? new Date(clock.due.getTime()+clock.overdue*86400000):undefined)
           : null,
       saleStage: stage,
       settlementStatus: invStatus,
@@ -853,7 +857,8 @@ export type OverdueLedgerAlert = {
   sourceRef: string | null;
   tradeRef: string | null;
   amountPkr: number;
-  dueDate: Date;
+  dueDate: Date|null;
+  elapsedDays: number|null;
   overdueDays: number;
   agingBucket: AgingBucket;
 };
@@ -866,15 +871,17 @@ export type OverdueLedgerAlert = {
  * it is never overdue; when the trader holds one back that is a decision, not a
  * missed payment, and it must not raise an alert.
  */
-export async function getOverdueLedgerAlerts(commodityCode?: string, executionEntity?: "PAK" | "FZCO"): Promise<OverdueLedgerAlert[]> {
+export async function getOverdueLedgerAlerts(commodityCode?: string, executionEntity?: "PAK" | "FZCO", showActive=false): Promise<OverdueLedgerAlert[]> {
   const now = new Date();
   const entries = await prisma.counterpartyLedgerEntry.findMany({
-    where: { AND: [await deskLedgerWhere(commodityCode, prisma, executionEntity)], side: "SELL", entryType: "DEBIT", dueDate: { lt: now } },
+    where: { AND: [await deskLedgerWhere(commodityCode, prisma, executionEntity)], side: "SELL", entryType: "DEBIT", OR:[{dueDate:{lt:now}},{sourceType:"GATEPASS"}] },
     include: { counterparty: { select: { name: true, code: true } } },
     orderBy: { dueDate: "asc" },
   });
   if (entries.length === 0) return [];
-  const collections=await pkeTruckCollections(entries.filter(e=>e.truckId).map(e=>e.tradeRef));
+  const gateRefs=entries.filter(e=>e.sourceType==="GATEPASS").map(e=>e.tradeRef);
+  const [collections,clocks]=await Promise.all([pkeTruckCollections(gateRefs),pkeDispatchClocks(gateRefs)]);
+  const clockFor=(e:typeof entries[number])=>e.sourceType==="GATEPASS"?clocks.get(e.tradeRef??""):undefined;
   const truckIds = entries.map((e) => e.truckId).filter((id): id is string => Boolean(id));
   const stages = truckIds.length
     ? new Map(
@@ -901,13 +908,19 @@ export async function getOverdueLedgerAlerts(commodityCode?: string, executionEn
   const settled = new Set<string>(SETTLED_STAGES);
   return entries
     .filter((e) => {
+      const clock=clockFor(e);
+      if(clock ? clock.elapsed==null || (!showActive && (clock.overdue??0)<=0) : !e.dueDate || e.dueDate>=now)return false;
       if(collections.has(e.id))return collections.get(e.id)!+.005<num(e.amountPkr);
       if (e.invoiceId) return !paidInvoices.has(e.invoiceId);
       if (!e.truckId) return true;
       const stage = stages.get(e.truckId);
       return !(stage && settled.has(stage));
     })
-    .map((e) => ({
+    .map((e) => {
+      const clock=clockFor(e);
+      const dueDate=clock?clock.due:e.dueDate;
+      const overdueDays=clock?clock.overdue??0:Math.floor((now.getTime()-dueDate!.getTime())/86400000);
+      return {
       side: e.side,
       counterpartyName: e.counterparty.name,
       counterpartyCode: e.counterparty.code,
@@ -915,8 +928,7 @@ export async function getOverdueLedgerAlerts(commodityCode?: string, executionEn
       sourceRef: e.sourceRef,
       tradeRef: e.tradeRef,
       amountPkr: num(e.amountPkr)-(collections.get(e.id)??0),
-      dueDate: e.dueDate!,
-      overdueDays: Math.floor((now.getTime() - e.dueDate!.getTime()) / 86_400_000),
-      agingBucket: agingBucketFor(e.dueDate, now),
-    }));
+      dueDate, overdueDays,elapsedDays:clock?.elapsed??null,
+      agingBucket: agingBucketFor(dueDate,clock && dueDate?new Date(dueDate.getTime()+overdueDays*86400000):now),
+    };}).sort((a,b)=>b.overdueDays-a.overdueDays);
 }
