@@ -161,13 +161,18 @@ export async function markSaleTruckReleased(
     if (row.assignedTradeRef) await refreshContract(row.assignedTradeRef);
     return freshTruck(truckId);
   }
-  await prisma.pendingTruck.update({
-    where: { id: truckId },
-    data: { saleReleasedAt: releasedAt, saleReleasedBy: releasedByName },
-  });
-  await prisma.outboundDispatch.updateMany({
-    where: { gatepassNo: row.gatepassNo },
-    data: { status: "RELEASED", dispatchDate: releasedAt },
+  await prisma.$transaction(async tx => {
+    if (row.commodityCode === "PKE") {
+      if (!row.assignedTradeRef) throw new Error("Assign a PKE sale before release.");
+      const trade = await tx.trade.findUniqueOrThrow({ where: { tradeRef: row.assignedTradeRef }, select: { paymentType: true, counterpartyId: true } });
+      if (trade.paymentType === "ADVANCE_100") {
+        const funding = await canFundTruck({ counterpartyId: trade.counterpartyId, tradeRef: row.assignedTradeRef, amountPkr: Number(row.saleExpectedPkr), excludeTruckId: truckId }, tx);
+        if (!funding.ok) throw new Error(funding.reason);
+      }
+    }
+    const released = await tx.pendingTruck.updateMany({ where: { id: truckId, saleReleasedAt: null }, data: { saleReleasedAt: releasedAt, saleReleasedBy: releasedByName } });
+    if (!released.count) throw new Error("This truck is already released");
+    await tx.outboundDispatch.updateMany({ where: { gatepassNo: row.gatepassNo }, data: { status: "RELEASED", dispatchDate: releasedAt } });
   });
   return freshTruck(truckId);
 }
@@ -491,6 +496,10 @@ export async function getDoFinanceApprovals(): Promise<DoApprovalRow[]> {
  */
 export async function requestClearWithoutPayment(truckId: string): Promise<PendingTruck> {
   const row = await saleTruckOrThrow(truckId);
+  if (row.commodityCode === "PKE" && row.assignedTradeRef) {
+    const trade = await prisma.trade.findUniqueOrThrow({ where: { tradeRef: row.assignedTradeRef }, select: { paymentType: true } });
+    if (trade.paymentType === "ADVANCE_100") throw new Error("Receive the booked advance before releasing this PKE truck.");
+  }
   if(row.commodityCode==='PKE'&&row.warehouseName.startsWith('Port: '))throw new Error('PKE port sales require payment before the delivery order; release on credit is not available');
   if (row.saleStage !== "AWAITING_BALANCE") {
     throw new Error("Only trucks awaiting balance can be sent for release on credit");
