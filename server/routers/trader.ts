@@ -741,8 +741,8 @@ export const traderRouter = router({
     }
 
     const processingByWarehouse = new Map<string,number>();
-    if(commodity && usesSesameWorkflow(commodity.code)) for(const loc of locations) processingByWarehouse.set(normWarehouseName(loc.name),await processingReservedKg(prisma,commodity.code,loc.name)/1000);
-    const gradeRows = commodity && usesSesameWorkflow(commodity.code) ? await sesameGrades(prisma,commodity.code) : [];
+    if(commodity && commodity.code !== "PKE" && usesSesameWorkflow(commodity.code)) for(const loc of locations) processingByWarehouse.set(normWarehouseName(loc.name),await processingReservedKg(prisma,commodity.code,loc.name)/1000);
+    const gradeRows = commodity && commodity.code !== "PKE" && usesSesameWorkflow(commodity.code) ? await sesameGrades(prisma,commodity.code) : [];
     const warehouses = computeWarehouseAvailability(
       locations.filter(w=>warehouseAllowedForCommodity(w.name,commodity?.code)),
       inbound,
