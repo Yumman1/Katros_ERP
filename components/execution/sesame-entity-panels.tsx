@@ -47,7 +47,7 @@ export function SesamePositionView({ commodityCode, canEdit = true }: { commodit
       ["Inventory at warehouse (MT)",position.warehouseMt,null,null],
       ["Inventory at port (MT)",position.portMt,null,null],
       ["Open purchases (MT)",null,position.importMt,dubai?.openBuyMt],
-      ["Open sales (MT)",-position.sales,null,dubai ? -dubai.openSellMt : null],
+      ["Open sales (MT)",position.sales,null,dubai?.openSellMt],
       ["Net position (MT)",position.localNet,position.importMt,dubai?.netPositionMt],
       ["Trade entry rate / CNF (PKR/kg · USD/MT)",position.localEntry,position.importEntry,dubaiUsdPerMt(dubai?.entryRatePkrPerMaund)],
       ["Market rate / CNF (PKR/kg · USD/MT)",position.localMarket,position.importMarket,dubaiUsdPerMt(dubai?.marketRatePkrPerMaund)],
