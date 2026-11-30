@@ -463,11 +463,29 @@ export async function canFundTruck(
 ): Promise<TruckFundingCheck> {
   const trade = await db.trade.findUnique({
     where: { tradeRef: input.tradeRef },
-    select: { quantity:true, contract:true, paymentType: true, tradeParams: true, commodity: { select: { code: true } } },
+    select: { quantity:true, currency:true, ratePerKg:true, contract:true, paymentType: true, tradeParams: true, commodity: { select: { code: true } } },
   });
   if (!trade) return { ok: false, kind: "ADVANCE", availablePkr: 0, reason: "Trade not found" };
   const kind = tradeTermsKind(trade.paymentType);
   if (trade.commodity.code === "PKE" && kind === "CREDIT" && input.excludeTruckId) return {ok:true,kind,availablePkr:0};
+  if (trade.commodity.code === "PKE" && trade.paymentType === "ADVANCE_100" && input.excludeTruckId) {
+    const params = trade.tradeParams as Record<string, unknown> | null;
+    const percent = Number(params?.paymentPercentage ?? 100);
+    const rate = Number(trade.contract?.ratePerKg ?? (trade.currency === "PKR" ? trade.ratePerKg : null));
+    const value = Number(trade.quantity) * 1000 * rate;
+    if (!(value > 0) || !Number.isFinite(percent) || percent < 0 || percent > 100) {
+      return { ok: false, kind, availablePkr: 0, reason: "Check the locked trade value and advance percentage before release." };
+    }
+    const required = Math.round(value * percent) / 100;
+    const receipts = await db.voucher.aggregate({
+      where: { tradeRef: input.tradeRef, counterpartyId: input.counterpartyId, side: "SELL", status: "APPROVED", noteRef: null },
+      _sum: { amountPkr: true },
+    });
+    const received = Number(receipts._sum.amountPkr ?? 0);
+    const ok = received + 0.005 >= required;
+    return { ok, kind, availablePkr: received, reason: ok ? undefined :
+      `Receive the booked ${percent}% advance on ${input.tradeRef} before release. Outstanding: PKR ${(required - received).toLocaleString("en-PK")}.` };
+  }
   if (trade.commodity.code === "PKE" && (trade.tradeParams as Record<string,unknown>|null)?.pkePortFileId) {
     const [paid,billed] = await Promise.all([
       db.voucher.aggregate({where:{tradeRef:input.tradeRef,side:'SELL',status:'APPROVED',noteRef:null},_sum:{amountPkr:true}}),
