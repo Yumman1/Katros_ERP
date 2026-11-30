@@ -3,7 +3,7 @@ import { formatDisplayNumber } from "@/lib/formatters/numbers";
 import {FzcoGateAssignment} from "./fzco-gate-assignment";
 import {FzcoDirectEntry} from "./fzco-direct-entry";
 import {SesameExportShipments} from "./sesame-export-shipments";
-import {SesameGradeStockView} from "./sesame-grade-stock";
+import {SesameGradeStockView, warehouseLabel} from "./sesame-grade-stock";
 
 import { useState } from "react";
 import Link from "next/link";
@@ -142,7 +142,7 @@ export function SesamePakistanInventoryExtras({
           <tbody>
             {data?.warehouses.map((w) => (
               <tr key={w.name}>
-                <td className={cell}>{w.name}</td>
+                <td className={cell}>{warehouseLabel(w.name)}</td>
                 <td className={cell}>{qty(w.quantityMt)}</td>
                 <td className={cell}>{qty(w.bookedMt)}</td>
                 <td className={cell}>{qty(w.freeToSellMt)}</td>
@@ -185,7 +185,7 @@ export function SesameInventoryView({
       {onSelectEntity && <fieldset><legend className="mb-2 text-xs text-muted-foreground">Trading entity</legend><div className="grid grid-cols-2 gap-1 rounded-lg border border-border p-1">{(["PAK", "FZCO"] as const).map(value => <button key={value} type="button" aria-pressed={entity === value} onClick={() => onSelectEntity(value)} className={`rounded-md px-3 py-2 text-xs ${entity === value ? "bg-accent-secondary text-white" : "text-muted-foreground"}`}>{value === "PAK" ? "Pakistan" : ENTITY_NAMES[value]}</button>)}</div></fieldset>}
     </div>
     <div className="grid gap-4 md:grid-cols-4">{((entity==="FZCO"?[['Open purchases',p?.openBuyMt],['Open sales',p?.openSellMt],['Net open position',p?.netPositionMt]]:[['Physical',p?.ownedMt],['Open purchases',p?.openBuyMt],['Open sales',p?.openSellMt],['Free to sell',p?.freeMt]]) as [string,number|undefined][]).map(([label,value]) => <section key={label} className="kastros-card p-4"><div className="text-sm text-muted-foreground">{label}</div><div className="text-2xl font-semibold mt-2">{qty(value ?? 0)} MT</div></section>)}</div>
-    {entity === "PAK" && <div className="kastros-card overflow-x-auto"><table className="w-full text-sm"><thead><tr>{['Pakistan warehouse','Physical MT','Open sale / booked MT','Free to sell MT'].map(h => <th key={h} className={cell}>{h}</th>)}</tr></thead><tbody>{data?.warehouses.map(w => <tr key={w.name}><td className={cell}>{w.name}</td><td className={cell}>{qty(w.quantityMt)}</td><td className={cell}>{qty(w.bookedMt)}</td><td className={cell}>{qty(w.freeToSellMt)}</td></tr>)}</tbody></table>{!data?.warehouses.length && <p className="p-5">No physical {commodityCode} receipts yet.</p>}{(data?.unassignedBookedMt ?? 0) > 0 && <p className="px-4 py-3 text-sm text-muted-foreground">{qty(data!.unassignedBookedMt)} MT of open Pakistan sales is not allocated to a warehouse yet, so it is not reserved against any one location.</p>}</div>}
+    {entity === "PAK" && <div className="kastros-card overflow-x-auto"><table className="w-full text-sm"><thead><tr>{['Pakistan warehouse','Physical MT','Open sale / booked MT','Free to sell MT'].map(h => <th key={h} className={cell}>{h}</th>)}</tr></thead><tbody>{data?.warehouses.map(w => <tr key={w.name}><td className={cell}>{warehouseLabel(w.name)}</td><td className={cell}>{qty(w.quantityMt)}</td><td className={cell}>{qty(w.bookedMt)}</td><td className={cell}>{qty(w.freeToSellMt)}</td></tr>)}</tbody></table>{!data?.warehouses.length && <p className="p-5">No physical {commodityCode} receipts yet.</p>}{(data?.unassignedBookedMt ?? 0) > 0 && <p className="px-4 py-3 text-sm text-muted-foreground">{qty(data!.unassignedBookedMt)} MT of open Pakistan sales is not allocated to a warehouse yet, so it is not reserved against any one location.</p>}</div>}
     {entity === "PAK" && commodityCode!=="PKE" && <SesameGradeStockView commodityCode={commodityCode}/>}
     {entity === "FZCO" && <>{commodityCode !== "PKE" && <FzcoHeldStock commodityCode={commodityCode} />}<FzcoBook commodityCode={commodityCode} /></>}
   </div>;
