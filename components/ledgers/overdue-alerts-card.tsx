@@ -3,7 +3,7 @@
 import {useState} from "react";
 import { AlertTriangle } from "lucide-react";
 import { trpc } from "@/lib/trpc/client";
-import { cn } from "@/lib/utils";
+
 
 const pkrFormat = new Intl.NumberFormat("en-PK");
 
@@ -23,60 +23,52 @@ export function OverdueAlertsCard({ title }: { title?: string }): JSX.Element | 
 
   if (!alerts?.length) return null;
 
-  const severe = alerts.some((a) => a.agingBucket === "90+");
-  const visible = expanded?alerts:alerts.slice(0, MAX_ROWS);
-  const hidden = alerts.length - MAX_ROWS;
+  const groups = new Map<string, typeof alerts>();
+  alerts.forEach((alert, index) => {
+    const key = JSON.stringify([alert.ledgerAccountId, alert.side, alert.tradeRef ?? index]);
+    const group = groups.get(key);
+    if (group) group.push(alert);
+    else groups.set(key, [alert]);
+  });
+  const ranked = [...groups.entries()].map(([key, entries]) => {
+    const first = entries.reduce((a, b) => b.overdueDays > a.overdueDays ? b : a);
+    const total = entries.reduce((sum, entry) => sum + entry.amountPkr, 0);
+    return { key, first, total, entries };
+  }).sort((a,b) => b.first.overdueDays - a.first.overdueDays || b.total - a.total);
 
-  return (
-    <section
-      className={cn(
-        "exec-panel border",
-        severe ? "border-destructive/40 bg-destructive/5" : "border-warning/40 bg-warning/5",
-      )}
-    >
-      <div className="flex flex-wrap items-center gap-2">
-        <AlertTriangle className={cn("h-4 w-4", severe ? "text-destructive" : "text-warning")} />
-        <h2 className="text-sm font-semibold text-foreground">{title ?? "Overdue ledger entries"}</h2>
-        <span
-          className={cn(
-            "rounded-full px-2 py-0.5 text-[10px] font-bold",
-            severe ? "bg-destructive/15 text-destructive" : "bg-warning/15 text-warning",
-          )}
-        >
-          {alerts.length}
-        </span>
-      </div>
-
-      <ul className="mt-2 space-y-1">
-        {visible.map((a, i) => (
-          <li
-            key={`${a.ledgerAccountId}-${a.sourceRef ?? i}`}
-            className="flex flex-wrap items-center gap-x-1.5 text-xs text-foreground"
-          >
-            <span
-              className={cn(
-                "rounded-full px-1.5 py-0.5 text-[10px] font-bold uppercase",
-                a.side === "SELL" ? "bg-success/15 text-success" : "bg-warning/15 text-warning",
-              )}
-            >
-              {a.side === "SELL" ? "receivable" : "payable"}
+  return <section className="exec-panel space-y-3">
+    <header className="flex items-center gap-3">
+      <AlertTriangle aria-hidden="true" className="h-5 w-5 text-warning" />
+      <h2 className="flex-1 text-base font-semibold">{title ?? "Overdue ledger entries"}</h2>
+      <span className="text-xs text-muted-foreground">{alerts.length} entries</span>
+    </header>
+    <div className="divide-y divide-border rounded-lg border border-border">
+      {(expanded ? ranked : ranked.slice(0, MAX_ROWS)).map(({key, first, total, entries}) => {
+        const status = first.elapsedDays != null && !first.dueDate ? "Credit period unspecified"
+          : first.overdueDays > 0 ? `${first.overdueDays} days overdue`
+          : first.overdueDays === 0 ? "Due today" : `Due in ${-first.overdueDays} days`;
+        return <details key={key}>
+          <summary className="cursor-pointer px-4 py-3 focus-visible:outline focus-visible:outline-2">
+            <span className="inline-flex w-[95%] flex-wrap items-center justify-between gap-x-5 gap-y-2 align-middle">
+              <span className="min-w-0">
+                <span className="block text-sm font-semibold">{first.counterpartyName}</span>
+                <span className="text-xs text-muted-foreground">{first.tradeRef ?? first.ledgerAccountId} · {entries.length} {entries.length === 1 ? "entry" : "entries"}</span>
+              </span>
+              <span className="flex flex-wrap items-center gap-3">
+                <span className="text-right"><span className="block text-sm font-semibold tabular-nums">PKR {pkrFormat.format(total)}</span><span className="text-xs text-muted-foreground">{first.side === "SELL" ? "Receivable" : "Payable"}</span></span>
+                <span className="rounded-md border border-border px-2 py-1 text-xs font-medium">{status}</span>
+              </span>
             </span>
-            <span className="font-medium">
-              {a.counterpartyName}{" "}
-              <span className="font-mono text-[10px] text-muted-foreground">({a.ledgerAccountId})</span>
-            </span>
-            <span className="text-subtle">·</span>
-            <span className="font-mono">{a.sourceRef ?? "—"}</span>
-            <span className="text-subtle">·</span>
-            <span className="tabular-nums">{pkrFormat.format(a.amountPkr)} PKR</span>
-            <span className="text-subtle">·</span>
-            <span className={cn("font-semibold", a.agingBucket === "90+" ? "text-destructive" : "text-warning")}>
-              {a.elapsedDays==null?`Overdue ${a.overdueDays}d`:`${a.tradeRef} · ${a.elapsedDays} days since first dispatch · ${!a.dueDate?"Credit period unspecified":a.overdueDays>0?`${a.overdueDays} days overdue`:a.overdueDays===0?"Due today":`Due in ${-a.overdueDays} days`}`}
-            </span>
-          </li>
-        ))}
-      </ul>
-      {hidden > 0 && <button className="mt-1.5 text-xs underline" onClick={()=>setExpanded(!expanded)}>{expanded?"Show fewer":`Show ${hidden} more`}</button>}
-    </section>
-  );
+          </summary>
+          <div className="mx-4 mb-3 rounded-md bg-muted/40 p-3 text-xs">
+            {first.elapsedDays != null && <p className="mb-2 text-muted-foreground">{first.elapsedDays} days since first dispatch</p>}
+            <ul className="max-h-56 divide-y divide-border overflow-y-auto">{entries.map((entry,i) =>
+              <li key={i} className="flex justify-between gap-3 py-2"><span>{entry.sourceRef ?? entry.ledgerAccountId}</span><span className="tabular-nums">PKR {pkrFormat.format(entry.amountPkr)}</span></li>
+            )}</ul>
+          </div>
+        </details>;
+      })}
+    </div>
+    {ranked.length > MAX_ROWS && <button type="button" className="rounded-md border border-border px-3 py-1.5 text-xs font-medium" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>{expanded ? "Show fewer" : `Show ${ranked.length - MAX_ROWS} more groups`}</button>}
+  </section>;
 }
