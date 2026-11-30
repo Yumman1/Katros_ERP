@@ -199,6 +199,7 @@ export async function createStockTransfer(input: {
   const origin = input.externalOrigin?.trim() || null;
   const qty = input.dispatchedQtyMt;
   if([from,to].some(w=>w&&!warehouseAllowedForCommodity(w,input.commodityCode)))throw new Error("Faqir Warehouse is not available for Sesame");
+  if (input.commodityCode === "PKE" && input.purpose === "PROCESSING") throw new Error("PKE stock can only be shifted between locations");
   if (input.purpose === "PROCESSING" && !["Raw","Machine Cleaned"].includes(input.sesameType ?? "Machine Cleaned")) throw new Error("Only Raw or Machine Cleaned stock can be sent for processing");
   if (usesSesameWorkflow(input.commodityCode)) {
     const names = [from,to].filter((v): v is string=>Boolean(v)&&!(input.commodityCode==='PKE'&&v?.startsWith('Port: ')));
@@ -234,7 +235,7 @@ export async function createStockTransfer(input: {
     prisma.stockTransfer.create({
       data: {
         transferRef,
-        sesameType: input.sesameType ?? "Machine Cleaned",
+        sesameType: input.commodityCode === "PKE" ? "PKE" : input.sesameType ?? "Machine Cleaned",
         purpose: input.purpose ?? "SHIFT",
         season: input.season ?? "SUMMER",
         commodityCode: input.commodityCode.trim(),
