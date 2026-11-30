@@ -11,7 +11,6 @@ import { priceUnitLabel } from "@/lib/price-units";
 import { formatCurrency, formatQty } from "@/lib/formatters/numbers";
 import Link from "next/link";
 import { TradeStatus } from "@prisma/client";
-import { OverdueAlertsCard } from "@/components/ledgers/overdue-alerts-card";
 import { DeskPage, DeskScroll } from "@/components/layout/desk-page";
 import { TraderDeskReports } from "@/components/trader/trader-desk-reports";
 import { isActiveTraderTrade } from "@/lib/trade-lifecycle";
@@ -64,7 +63,6 @@ export default function TraderDeskPage() {
 
         {widgets.editor}
         {widgets.empty && <p className="rounded-lg border border-border p-6 text-subtle">Your desk is empty. Use Edit widgets to add widgets back.</p>}
-        {widgets.visible("overdue") && <OverdueAlertsCard title="Company-wide overdue payments" />}
 
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-6">
           {[

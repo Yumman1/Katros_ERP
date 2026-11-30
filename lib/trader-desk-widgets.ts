@@ -11,7 +11,6 @@ export const DESK_WIDGETS = [
   { id: "mtmCommodity", label: "MTM by commodity" },
   { id: "tradeList", label: "My open trades" },
   { id: "actions", label: "Action required" },
-  { id: "overdue", label: "Company-wide overdue payments" },
   { id: "reports", label: "Counterparty reports" },
 ] as const;
 export type DeskWidgetId = typeof DESK_WIDGETS[number]["id"];

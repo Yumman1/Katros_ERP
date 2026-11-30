@@ -90,7 +90,10 @@ export const policyRouter = router({
   }),
 
   /** Debits past their due date — the overdue alert card on every dashboard. */
-  overdueLedgerAlerts: protectedProcedure.query(({ ctx }) => getOverdueLedgerAlerts(ctx.executionCommodityCode, ctx.executionEntity,ctx.session.user.role==="EXECUTION" && ctx.executionCommodityCode==="PKE")),
+  overdueLedgerAlerts: protectedProcedure.query(({ ctx }) => {
+    if (ctx.session.user.role !== "EXECUTION") throw new TRPCError({ code: "FORBIDDEN" });
+    return getOverdueLedgerAlerts(ctx.executionCommodityCode, ctx.executionEntity, ctx.executionCommodityCode === "PKE");
+  }),
 
   /**
    * Rejections page data — traders see rejections on their own trades,

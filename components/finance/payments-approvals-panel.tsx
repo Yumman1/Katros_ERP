@@ -2,7 +2,6 @@
 import { downloadPurchaseInvoice } from "@/lib/purchase-invoice-pdf";
 
 import { useState } from "react";
-import { OverdueAlertsCard } from "@/components/ledgers/overdue-alerts-card";
 import { invalidateFinanceApprovalBadges, invalidateTradeFlowCaches } from "@/lib/invalidate-caches";
 import { trpc } from "@/lib/trpc/client";
 import { EntryActions } from "@/components/team/entry-actions";
@@ -51,7 +50,6 @@ export function FinancePaymentsPanel() {
         Purchase-side payments to sellers — approve before execution can mark inbound trucks paid.
       </p>
       <div className="kastros-desk-scroll space-y-3 pb-6">
-        <OverdueAlertsCard />
         {(approve.error || reject.error || del.error) && <p role="alert" className="text-sm text-destructive">{approve.error?.message ?? reject.error?.message ?? del.error?.message}</p>}
         {isLoading && <p role="status" className="text-sm text-subtle">Loading payments…</p>}
         {pending?.map((p) => {
