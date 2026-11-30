@@ -10,6 +10,28 @@ export function SesameGradeStock() {
   return enabled ? <SesameGradeStockView commodityCode={active.code}/> : null;
 }
 export function SesameGradeStockView({commodityCode}: {commodityCode:string}) {
+  if (commodityCode === "PKE") return <PkeWarehouseStock />;
+  return <SesameWarehouseGrades commodityCode={commodityCode} />;
+}
+
+function PkeWarehouseStock() {
+  const {data,error,isLoading} = trpc.sesameExecution.book.useQuery({ commodityCode: "PKE" }, { refetchInterval: 30000 });
+  return <section className="kastros-card my-4 p-4 space-y-3">
+    <h2 className="font-semibold">PKE stock by warehouse (MT)</h2>
+    {isLoading && <p>Loading warehouse stock…</p>}
+    {error && <p role="alert">{error.message}</p>}
+    <div className="overflow-x-auto"><table className="w-full text-sm">
+      <thead><tr>{["Warehouse","Total stock","Open sale / booked","Free to sell"].map(label =>
+        <th key={label} className="p-2 text-left">{label}</th>)}</tr></thead>
+      <tbody>{data?.warehouses.map(w => <tr key={w.name} className="border-t border-border">
+        <td className="p-2">{w.name}</td><td className="p-2 font-semibold">{qty(w.quantityMt)}</td>
+        <td className="p-2">{qty(w.bookedMt)}</td><td className="p-2">{qty(w.freeToSellMt)}</td>
+      </tr>)}</tbody>
+    </table></div>
+  </section>;
+}
+
+function SesameWarehouseGrades({commodityCode}: {commodityCode:string}) {
   const {data,error,isLoading} = trpc.sesameExecution.grades.useQuery({commodityCode},{refetchInterval:30000});
   const book = trpc.sesameExecution.book.useQuery({ commodityCode }, { refetchInterval: 30_000 });
   const booked = (name: string) => book.data?.warehouses.find((w) => w.name === name);
