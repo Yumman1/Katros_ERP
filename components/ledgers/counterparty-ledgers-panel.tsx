@@ -305,16 +305,16 @@ function AccountCard({
     <section className="exec-panel">
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="flex flex-wrap items-center gap-2">
-          <h3 className="text-sm font-semibold text-foreground">{r.counterpartyName}</h3>
-          <span className="rounded-full border border-border bg-foreground/[0.05] px-2 py-0.5 font-mono text-[10px] font-bold text-muted-foreground">
+          <h3 className="text-base font-semibold text-foreground">{r.counterpartyName}</h3>
+          <span className="rounded-full border border-border bg-foreground/[0.05] px-2 py-0.5 font-mono text-xs font-bold text-muted-foreground">
             {r.counterpartyCode}
           </span>
-          <span className="rounded-full border border-border bg-foreground/[0.05] px-2 py-0.5 font-mono text-[10px] font-bold text-accent-secondary">
+          <span className="rounded-full border border-border bg-foreground/[0.05] px-2 py-0.5 font-mono text-xs font-bold text-accent-secondary">
             {r.ledgerAccountId}
           </span>
           <span
             className={cn(
-              "rounded-full px-2 py-0.5 text-[10px] font-bold uppercase",
+              "rounded-full px-2 py-0.5 text-xs font-bold uppercase",
               isSell ? "bg-success/15 text-success" : "bg-warning/15 text-warning",
             )}
           >
