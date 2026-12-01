@@ -23,7 +23,7 @@ export default function ExecutionLedgersPage() {
     refetchInterval: DESK_REFETCH_MS,
   });
 
-  if(sesame && deskEntity === "FZCO") return <div className="kastros-desk-page">{active.code==="PKE"&&<PkeTradeBalances/>}<FzcoUsdLedger/><SesameInternalLedger entity="FZCO"/></div>;
+  if(sesame && deskEntity === "FZCO") return <div className="kastros-desk-page"><div className="kastros-desk-scroll flex flex-col gap-4 pb-6"><FzcoUsdLedger/><SesameInternalLedger entity="FZCO"/>{active.code==="PKE"&&<PkeTradeBalances/>}</div></div>;
   return (
     <div className="kastros-desk-page">
       <PageHeader
@@ -40,11 +40,11 @@ export default function ExecutionLedgersPage() {
         subtitle={`Buy and sell accounts for ${active.name} only. Vouchers, balances and available truck funding are kept separate from other commodities. Amounts are settled in PKR.`}
       />
 
-      <div className="kastros-desk-scroll flex flex-col gap-4">
-        {active.code==="PKE"&&<PkeTradeBalances/>}
-        {sesame && <label className="text-sm" htmlFor="sesame-ledger-entity">Trading entity<select id="sesame-ledger-entity" aria-label="Trading entity" className="kastros-select ml-3" value={entity} onChange={e => setEntity(e.target.value as SesameEntity | "")}><option value="">All Sesame entities</option><option value="PAK">Kastros Pakistan</option><option value="FZCO">Dubai FZCO</option></select></label>}
+      <div className="kastros-desk-scroll flex flex-col gap-4 pb-6">
+        {sesame && <label className="text-sm" htmlFor="sesame-ledger-entity">Trading entity<select id="sesame-ledger-entity" aria-label="Trading entity" className="kastros-select ml-3" value={entity} onChange={e => setEntity(e.target.value as SesameEntity | "")}><option value="">All {active.name} entities</option><option value="PAK">Kastros Pakistan</option><option value="FZCO">Dubai FZCO</option></select></label>}
         {sesame&&entity==="FZCO"?<FzcoUsdLedger/>:<CounterpartyLedgersPanel enableFilters rows={data} isLoading={isLoading} />}
         {sesame && <SesameInternalLedger entity={entity || undefined} />}
+        {active.code==="PKE"&&<PkeTradeBalances/>}
       </div>
     </div>
   );
