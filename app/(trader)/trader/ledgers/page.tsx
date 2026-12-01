@@ -1,6 +1,7 @@
 "use client";
 import {FzcoUsdLedger} from "@/components/execution/fzco-usd-ledger";
 
+import { useCommodityDesk } from "@/components/trader/commodity-desk-provider";
 import Link from "next/link";
 import { CounterpartyLedgersPanel } from "@/components/ledgers/counterparty-ledgers-panel";
 import { DeskPage, DeskScroll } from "@/components/layout/desk-page";
@@ -9,6 +10,7 @@ import { DESK_REFETCH_MS } from "@/lib/invalidate-caches";
 import { trpc } from "@/lib/trpc/client";
 
 export default function TraderLedgersPage() {
+  const isPke = useCommodityDesk().active?.code === "PKE";
   const { data, isLoading } = trpc.trader.counterpartyLedgers.useQuery(undefined, {
     refetchInterval: DESK_REFETCH_MS,
   });
@@ -30,8 +32,9 @@ export default function TraderLedgersPage() {
       />
 
       <DeskScroll className="flex flex-col gap-4 pb-6">
-        <FzcoUsdLedger hideEmpty/>
+        {!isPke && <FzcoUsdLedger hideEmpty/>}
         <CounterpartyLedgersPanel enableFilters rows={data} isLoading={isLoading} />
+        {isPke && <FzcoUsdLedger hideEmpty/>}
       </DeskScroll>
     </DeskPage>
   );
