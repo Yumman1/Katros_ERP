@@ -4,9 +4,9 @@ type Balance={tradeRef:string;counterparty:string;currency:string;amount:number;
 export function PkeTradeBalances(){
  const query=useQuery<{balances:Balance[]}>({queryKey:['pke-port'],queryFn:async()=>{const r=await fetch('/api/pke-port');const d=await r.json();if(!r.ok)throw new Error(d.error);return d;}});
  const headers = ['Trade','Counterparty','Currency','Contract value','Paid / received','Pending','Remaining'];
- return <section className="kastros-card shrink-0 overflow-hidden">
-   <header className="space-y-1 border-b border-border px-4 py-3">
-     <h2 className="font-semibold">PKE balances by trade</h2>
+ return <details className="kastros-card shrink-0 overflow-hidden">
+   <summary className="cursor-pointer px-4 py-3 text-sm font-semibold">View trade balances</summary>
+   <header className="border-t border-border px-4 py-3">
      <p className="text-sm text-muted-foreground">Paid / received includes approved vouchers. Pending vouchers are shown separately.</p>
    </header>
    {query.error && <p role="alert" className="p-4">{query.error.message}</p>}
@@ -19,5 +19,5 @@ export function PkeTradeBalances(){
          {[b.amount,b.paid,b.pending,b.remaining].map((v,i)=><td key={i} className="whitespace-nowrap px-4 py-2 text-right tabular-nums">{v.toLocaleString('en-PK')}</td>)}
        </tr>)}</tbody>
      </table></div> : <p className="p-4 text-sm text-muted-foreground">No PKE trade balances yet.</p>)}
- </section>;
+ </details>;
 }
